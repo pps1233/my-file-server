@@ -12,6 +12,9 @@ requirements = python3,kivy
 orientation = portrait
 
 android.permissions = INTERNET
+android.api = 33
+android.minapi = 21
+android.ndk = 28c
 
 [buildozer]
 log_level = 2
