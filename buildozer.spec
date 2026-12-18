@@ -12,7 +12,7 @@ requirements = python3,kivy==2.3.0
 orientation = portrait
 
 android.permissions = INTERNET
-android.api = 33
+android.api = 34
 android.minapi = 21
 android.ndk = 28c
 android.archs = arm64-v8a
