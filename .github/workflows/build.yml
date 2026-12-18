@@ -11,8 +11,7 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -35,27 +34,29 @@ jobs:
           python -m pip install --upgrade pip wheel setuptools
           pip install buildozer cython
 
-      - name: Pre-accept Android SDK licenses
-        run: |
-          mkdir -p "$HOME/.buildozer/android/platform/android-sdk/licenses"
-          printf '%s\n' '24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$HOME/.buildozer/android/platform/android-sdk/licenses/android-sdk-license"
-          printf '%s\n' '24333f8a63b6825ea9c5514f83c2829b004d1fee' 'd56f5187479451eabf01fb78af6dfcb131a6481e' > "$HOME/.buildozer/android/platform/android-sdk/licenses/android-sdk-preview-license"
-
-      - name: Fix Android SDK Manager path
+      - name: Prepare Android SDK
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
 
-          if [ ! -x "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
-            echo "ERROR: sdkmanager not found"
-            exit 1
-          fi
-
           mkdir -p "$SDK_DIR/cmdline-tools"
           mkdir -p "$SDK_DIR/tools/bin"
+          mkdir -p "$SDK_DIR/licenses"
 
           ln -sfn "$ANDROID_SDK/cmdline-tools/latest" "$SDK_DIR/cmdline-tools/latest"
-          ln -sfn "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "$SDK_DIR/tools/bin/sdkmanager"
+          ln -sfn "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK_DIR/tools/bin/sdkmanager"
+
+          printf '%s\n' '24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$SDK_DIR/licenses/android-sdk-license"
+          printf '%s\n' '24333f8a63b6825ea9c5514f83c2829b004d1fee' 'd56f5187479451eabf01fb78af6dfcb131a6481e' > "$SDK_DIR/licenses/android-sdk-preview-license"
+
+          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-33" "build-tools;35.0.0"
+
+          echo "Android SDK preparation completed."
+
+      - name: Disable automatic SDK updates
+        run: |
+          sed -i '/^android.skip_update[[:space:]]*=/d' buildozer.spec
+          printf '\nandroid.skip_update = True\n' >> buildozer.spec
 
       - name: Build APK with Buildozer
         run: buildozer -v android debug
