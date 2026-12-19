@@ -8,6 +8,12 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.core.clipboard import Clipboard
+from kivy.utils import platform
+
+if platform == 'android':
+    from android.permissions import request_permissions, Permission, check_permission
+    from android import mActivity
+    from jnius import autoclass
 
 PORT = 8000
 BASE_DIR = "/storage/emulated/0"
@@ -31,6 +37,10 @@ class ServerApp(App):
         self.httpd = None
         self.thread = None
         self.ip = get_ip()
+
+        if platform == 'android':
+            self.request_storage_permissions()
+
         layout = BoxLayout(orientation='vertical', padding=20, spacing=20)
 
         self.status = Label(text="Server is off", font_size='18sp')
@@ -53,12 +63,41 @@ class ServerApp(App):
 
         return layout
 
+    def request_storage_permissions(self):
+        permissions = [
+            Permission.READ_EXTERNAL_STORAGE,
+            Permission.WRITE_EXTERNAL_STORAGE,
+            Permission.MANAGE_EXTERNAL_STORAGE
+        ]
+        request_permissions(permissions, self.permission_callback)
+
+    def permission_callback(self, permissions, grants):
+        if not check_permission(Permission.MANAGE_EXTERNAL_STORAGE):
+            self.status.text = "Need all-files permission; opening settings..."
+            self.open_storage_settings()
+
+    def open_storage_settings(self):
+        try:
+            Intent = autoclass('android.content.Intent')
+            Settings = autoclass('android.provider.Settings')
+            Uri = autoclass('android.net.Uri')
+            intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+            uri = Uri.fromParts("package", mActivity.getPackageName(), None)
+            intent.setData(uri)
+            mActivity.startActivity(intent)
+        except Exception as e:
+            self.status.text = f"Permission error: {e}"
+
     def copy_ip(self, instance):
         Clipboard.copy(self.ip)
         self.status.text = "IP copied to clipboard"
 
     def start_server(self, instance):
         if self.httpd is not None:
+            return
+        if platform == 'android' and not check_permission(Permission.MANAGE_EXTERNAL_STORAGE):
+            self.status.text = "No storage permission. Grant it in settings."
+            self.open_storage_settings()
             return
         if not os.path.exists(BASE_DIR):
             self.status.text = f"Error: path not found: {BASE_DIR}"
