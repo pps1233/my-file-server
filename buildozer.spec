@@ -1,5 +1,5 @@
 [app]
-title = p.hak.server
+title = P.HAK.SERVER
 package.name = fileserver
 package.domain = org.example
 
@@ -11,7 +11,7 @@ requirements = python3,kivy==2.3.2
 
 orientation = portrait
 
-android.permissions = INTERNET
+android.permissions = INTERNET, READ_EXTERNAL_STORAGE
 android.api = 36
 android.minapi = 21
 android.ndk = 29
