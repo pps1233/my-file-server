@@ -1,5 +1,5 @@
 [app]
-title = File Server
+title = p.hak.server
 package.name = fileserver
 package.domain = org.example
 
