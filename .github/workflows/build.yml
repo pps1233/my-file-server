@@ -16,7 +16,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.14'
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -27,36 +27,19 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git libffi-dev libssl-dev zlib1g-dev libncurses-dev cmake libsqlite3-dev autoconf automake libtool pkg-config unzip zip
+          sudo apt-get install -y \
+            build-essential git zip unzip \
+            libffi-dev libssl-dev zlib1g-dev \
+            libncurses-dev cmake libsqlite3-dev \
+            autoconf automake libtool pkg-config \
+            autopoint gettext rustc cargo
 
       - name: Install Buildozer
         run: |
-          python -m pip install --upgrade pip wheel setuptools
-          pip install buildozer cython
-
-      - name: Prepare Android SDK
-        run: |
-          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-
-          mkdir -p "$SDK_DIR/cmdline-tools"
-          mkdir -p "$SDK_DIR/tools/bin"
-          mkdir -p "$SDK_DIR/licenses"
-
-          ln -sfn "$ANDROID_SDK/cmdline-tools/latest" "$SDK_DIR/cmdline-tools/latest"
-          ln -sfn "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK_DIR/tools/bin/sdkmanager"
-
-          printf '%s\n' '24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$SDK_DIR/licenses/android-sdk-license"
-          printf '%s\n' '24333f8a63b6825ea9c5514f83c2829b004d1fee' 'd56f5187479451eabf01fb78af6dfcb131a6481e' > "$SDK_DIR/licenses/android-sdk-preview-license"
-
-          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-33" "build-tools;35.0.0"
-
-          echo "Android SDK preparation completed."
-
-      - name: Disable automatic SDK updates
-        run: |
-          sed -i '/^android.skip_update[[:space:]]*=/d' buildozer.spec
-          printf '\nandroid.skip_update = True\n' >> buildozer.spec
+          python -m pip install --upgrade pip setuptools wheel
+          pip install legacy-cgi
+          pip install Cython==0.29.34
+          pip install git+https://github.com/kivy/buildozer
 
       - name: Build APK with Buildozer
         run: buildozer -v android debug
