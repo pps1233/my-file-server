@@ -10,7 +10,7 @@ from kivy.uix.label import Label
 from kivy.core.clipboard import Clipboard
 
 PORT = 8000
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = "/storage/emulated/0"
 
 class ReusableTCPServer(socketserver.TCPServer):
     allow_reuse_address = True
@@ -59,6 +59,9 @@ class ServerApp(App):
 
     def start_server(self, instance):
         if self.httpd is not None:
+            return
+        if not os.path.exists(BASE_DIR):
+            self.status.text = f"Error: path not found: {BASE_DIR}"
             return
         handler = lambda *args, **kwargs: http.server.SimpleHTTPRequestHandler(
             *args, directory=BASE_DIR, **kwargs
