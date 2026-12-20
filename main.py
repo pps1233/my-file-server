@@ -2,7 +2,7 @@ import os
 import socket
 import threading
 from kivy.app import App
-from kivy.core.text import LabelBase
+from kivy.core.text import LabelBase, DEFAULT_FONT
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
@@ -14,6 +14,13 @@ from kivy.clock import Clock
 from kivy.graphics import Color, RoundedRectangle
 from kivy.utils import platform
 
+try:
+    import arabic_reshaper
+    from bidi.algorithm import get_display
+    HAS_RTL = True
+except Exception:
+    HAS_RTL = False
+
 if platform == 'android':
     from android.permissions import request_permissions, Permission
 
@@ -24,7 +31,16 @@ try:
     LabelBase.register(name='Vazir', fn_regular='Vazir.ttf')
     FONT = 'Vazir'
 except Exception:
-    FONT = 'Roboto'
+    FONT = DEFAULT_FONT
+
+def fa(text):
+    if not HAS_RTL:
+        return text
+    try:
+        reshaped = arabic_reshaper.reshape(text)
+        return get_display(reshaped)
+    except Exception:
+        return text
 
 def get_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -71,34 +87,35 @@ class ChatApp(App):
 
         self.root_layout = BoxLayout(orientation='vertical', padding=15, spacing=12)
 
-        self.menu = BoxLayout(orientation='vertical', spacing=14)
+        # ---------- منوی اولیه ----------
+        self.menu = BoxLayout(orientation='vertical', spacing=12)
 
-        title = Label(text="همهمه", font_size='40sp', bold=True, color=(0.6, 0.9, 1, 1), font_name=FONT)
+        title = Label(text=fa("همهمه"), font_size='40sp', bold=True, color=(0.6, 0.9, 1, 1), font_name=FONT)
         self.menu.add_widget(title)
 
-        subtitle = Label(text="شبکه چت محلی بدون اینترنت", font_size='14sp', color=(0.6, 0.6, 0.7, 1), font_name=FONT)
+        subtitle = Label(text=fa("شبکه چت محلی بدون اینترنت"), font_size='14sp', color=(0.6, 0.6, 0.7, 1), font_name=FONT)
         self.menu.add_widget(subtitle)
 
         self.name_input = TextInput(
-            hint_text="نام شما (مثلاً علی)", multiline=False,
+            hint_text=fa("نام شما (مثلاً علی)"), multiline=False,
             size_hint=(1, 0.1), font_size='16sp', font_name=FONT,
             background_color=(0.12, 0.14, 0.2, 1), foreground_color=(1, 1, 1, 1),
             cursor_color=(0.6, 0.9, 1, 1)
         )
         self.menu.add_widget(self.name_input)
 
-        self.ip_label = Label(text=f"آی‌پی شما: {get_ip()}", font_size='15sp', color=(0.7, 0.8, 1, 1), font_name=FONT)
+        self.ip_label = Label(text=fa(f"آی‌پی شما: {get_ip()}"), font_size='15sp', color=(0.7, 0.8, 1, 1), font_name=FONT)
         self.menu.add_widget(self.ip_label)
 
         btn_server = Button(
-            text="شروع سرور", size_hint=(1, 0.15), font_size='18sp', font_name=FONT,
+            text=fa("شروع سرور"), size_hint=(1, 0.15), font_size='18sp', font_name=FONT,
             background_color=(0.1, 0.5, 0.3, 1), color=(1, 1, 1, 1)
         )
         btn_server.bind(on_press=self.start_server)
         self.menu.add_widget(btn_server)
 
         self.ip_input = TextInput(
-            hint_text="آی‌پی سرور (مثلاً 192.168.1.10)", multiline=False,
+            hint_text=fa("آی‌پی سرور (مثلاً 192.168.1.10)"), multiline=False,
             size_hint=(1, 0.1), font_size='16sp', font_name=FONT,
             background_color=(0.12, 0.14, 0.2, 1), foreground_color=(1, 1, 1, 1),
             cursor_color=(0.6, 0.9, 1, 1)
@@ -106,23 +123,39 @@ class ChatApp(App):
         self.menu.add_widget(self.ip_input)
 
         btn_client = Button(
-            text="اتصال به‌عنوان کلاینت", size_hint=(1, 0.15), font_size='18sp', font_name=FONT,
+            text=fa("اتصال به‌عنوان کلاینت"), size_hint=(1, 0.15), font_size='18sp', font_name=FONT,
             background_color=(0.1, 0.3, 0.6, 1), color=(1, 1, 1, 1)
         )
         btn_client.bind(on_press=self.join_client)
         self.menu.add_widget(btn_client)
 
-        self.status_label = Label(text="یک حالت را انتخاب کنید", font_size='13sp', color=(0.7, 0.7, 0.8, 1), font_name=FONT)
+        btn_help = Button(
+            text=fa("راهنما"), size_hint=(1, 0.1), font_size='16sp', font_name=FONT,
+            background_color=(0.25, 0.25, 0.35, 1), color=(1, 1, 1, 1)
+        )
+        btn_help.bind(on_press=self.show_help)
+        self.menu.add_widget(btn_help)
+
+        self.status_label = Label(text=fa("یک حالت را انتخاب کنید"), font_size='13sp', color=(0.7, 0.7, 0.8, 1), font_name=FONT)
         self.menu.add_widget(self.status_label)
 
         self.root_layout.add_widget(self.menu)
 
+        # ---------- صفحه چت ----------
         self.chat_box = BoxLayout(orientation='vertical', spacing=10)
-        header = Label(text="همهمه — چت زنده", font_size='18sp', bold=True,
-                       color=(0.6, 0.9, 1, 1), size_hint=(1, 0.08), font_name=FONT)
-        self.chat_box.add_widget(header)
 
-        self.scroll = ScrollView(size_hint=(1, 0.72))
+        top_bar = BoxLayout(size_hint=(1, 0.1), spacing=10)
+        btn_back = Button(text=fa("منو"), size_hint=(0.25, 1), font_size='14sp', font_name=FONT,
+                          background_color=(0.2, 0.2, 0.3, 1), color=(1, 1, 1, 1))
+        btn_back.bind(on_press=self.back_to_menu)
+        top_bar.add_widget(btn_back)
+
+        header = Label(text=fa("همهمه — چت زنده"), font_size='18sp', bold=True,
+                       color=(0.6, 0.9, 1, 1), font_name=FONT)
+        top_bar.add_widget(header)
+        self.chat_box.add_widget(top_bar)
+
+        self.scroll = ScrollView(size_hint=(1, 0.68))
         self.messages = BoxLayout(orientation='vertical', size_hint_y=None, spacing=8, padding=(5, 5))
         self.messages.bind(minimum_height=self.messages.setter('height'))
         self.scroll.add_widget(self.messages)
@@ -130,18 +163,40 @@ class ChatApp(App):
 
         input_row = BoxLayout(size_hint=(1, 0.12), spacing=10)
         self.msg_input = TextInput(
-            hint_text="پیام خود را بنویسید...", multiline=False, size_hint=(0.75, 1),
+            hint_text=fa("پیام خود را بنویسید..."), multiline=False, size_hint=(0.75, 1),
             font_size='16sp', font_name=FONT, background_color=(0.12, 0.14, 0.2, 1),
             foreground_color=(1, 1, 1, 1), cursor_color=(0.6, 0.9, 1, 1)
         )
         input_row.add_widget(self.msg_input)
         btn_send = Button(
-            text="ارسال", size_hint=(0.25, 1), font_size='16sp', font_name=FONT,
+            text=fa("ارسال"), size_hint=(0.25, 1), font_size='16sp', font_name=FONT,
             background_color=(0.1, 0.4, 0.7, 1), color=(1, 1, 1, 1)
         )
         btn_send.bind(on_press=self.send_message)
         input_row.add_widget(btn_send)
         self.chat_box.add_widget(input_row)
+
+        # ---------- صفحه راهنما ----------
+        self.help_box = BoxLayout(orientation='vertical', spacing=12, padding=10)
+        help_title = Label(text=fa("راهنمای استفاده"), font_size='24sp', bold=True, color=(0.6, 0.9, 1, 1), font_name=FONT, size_hint=(1, 0.15))
+        self.help_box.add_widget(help_title)
+
+        help_text = (
+            "1. یکی از گوشی‌ها سرور را روشن می‌کند.\n"
+            "2. آی‌پی نمایش‌داده‌شده را به گوشی دوم می‌دهید.\n"
+            "3. گوشی دوم به‌عنوان کلاینت وصل می‌شود.\n"
+            "4. هر دو می‌توانند پیام بفرستند.\n"
+            "5. برای خروج به منو دکمه «منو» را بزنید."
+        )
+        help_lbl = Label(text=fa(help_text), font_size='14sp', color=(1, 1, 1, 1), font_name=FONT,
+                         halign='right', valign='top', size_hint=(1, 0.75))
+        help_lbl.bind(size=lambda *a: setattr(help_lbl, 'text_size', (help_lbl.width, None)))
+        self.help_box.add_widget(help_lbl)
+
+        btn_back_help = Button(text=fa("بازگشت"), size_hint=(1, 0.15), font_size='16sp', font_name=FONT,
+                               background_color=(0.2, 0.2, 0.3, 1), color=(1, 1, 1, 1))
+        btn_back_help.bind(on_press=self.back_to_menu)
+        self.help_box.add_widget(btn_back_help)
 
         return self.root_layout
 
@@ -165,7 +220,7 @@ class ChatApp(App):
             bg = (0.1, 0.18, 0.3, 1)
 
         lbl = BubbleLabel(
-            text=text, size_hint_y=None, height=50, halign='right', valign='middle',
+            text=fa(text), size_hint_y=None, height=50, halign='right', valign='middle',
             color=color, bg_color=bg, font_name=FONT
         )
         self.messages.add_widget(lbl)
@@ -175,9 +230,17 @@ class ChatApp(App):
         self.root_layout.clear_widgets()
         self.root_layout.add_widget(self.chat_box)
 
+    def show_help(self, instance):
+        self.root_layout.clear_widgets()
+        self.root_layout.add_widget(self.help_box)
+
+    def back_to_menu(self, instance):
+        self.root_layout.clear_widgets()
+        self.root_layout.add_widget(self.menu)
+
     def start_server(self, instance):
         self.username = self.name_input.text.strip() or "میزبان"
-        self.status_label.text = "در حال راه‌اندازی سرور..."
+        self.status_label.text = fa("در حال راه‌اندازی سرور...")
         threading.Thread(target=self._server_loop, daemon=True).start()
 
     def _server_loop(self):
@@ -193,15 +256,15 @@ class ChatApp(App):
             Clock.schedule_once(lambda dt: self.add_message(f"[سیستم] متصل شد: {addr[0]}", is_system=True), 0)
             threading.Thread(target=self._receive_loop, daemon=True).start()
         except Exception as e:
-            Clock.schedule_once(lambda dt: setattr(self.status_label, 'text', f"خطای سرور: {e}"), 0)
+            Clock.schedule_once(lambda dt: setattr(self.status_label, 'text', fa(f"خطای سرور: {e}")), 0)
 
     def join_client(self, instance):
         ip = self.ip_input.text.strip()
         self.username = self.name_input.text.strip() or "کاربر"
         if not ip:
-            self.status_label.text = "ابتدا آی‌پی سرور را وارد کنید"
+            self.status_label.text = fa("ابتدا آی‌پی سرور را وارد کنید")
             return
-        self.status_label.text = f"در حال اتصال به {ip}..."
+        self.status_label.text = fa(f"در حال اتصال به {ip}...")
         threading.Thread(target=self._client_loop, args=(ip,), daemon=True).start()
 
     def _client_loop(self, ip):
@@ -212,7 +275,7 @@ class ChatApp(App):
             Clock.schedule_once(lambda dt: self.add_message(f"[سیستم] به {ip} متصل شد", is_system=True), 0)
             threading.Thread(target=self._receive_loop, daemon=True).start()
         except Exception as e:
-            Clock.schedule_once(lambda dt: setattr(self.status_label, 'text', f"خطای اتصال: {e}"), 0)
+            Clock.schedule_once(lambda dt: setattr(self.status_label, 'text', fa(f"خطای اتصال: {e}")), 0)
 
     def _receive_loop(self):
         while self.running:
