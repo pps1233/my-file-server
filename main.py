@@ -1,6 +1,7 @@
 import os
 import json
 import time
+import ssl
 import threading
 import urllib.request
 from kivy.app import App
@@ -23,6 +24,8 @@ except Exception:
 
 SUPABASE_URL = "https://psqxdcmiosvnhnklwucl.supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBzcXhkY21pb3N2bmhua2x3dWNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NjAxMDEsImV4cCI6MjExMzMzNjEwMX0.JqiQbpgNYGET5Ah3LcDbIbdn_3tZpqVGBmjm7ulVY"
+
+SSL_CONTEXT = ssl._create_unverified_context()
 
 try:
     LabelBase.register(name='Vazir', fn_regular='Vazir.ttf')
@@ -60,7 +63,6 @@ class ChatApp(App):
         self.running = True
         self.root_layout = BoxLayout(orientation='vertical', padding=15, spacing=12)
 
-        # صفحه اول
         self.menu = BoxLayout(orientation='vertical', spacing=14)
         self.menu.add_widget(Label(text=fa("همهمه"), font_size='40sp', bold=True,
                                    color=(0.6, 0.9, 1, 1), font_name=FONT))
@@ -86,7 +88,6 @@ class ChatApp(App):
 
         self.root_layout.add_widget(self.menu)
 
-        # صفحه چت
         self.chat_box = BoxLayout(orientation='vertical', spacing=10)
         top = BoxLayout(size_hint=(1, 0.1), spacing=10)
         btn_back = Button(text=fa("منو"), size_hint=(0.25, 1), font_size='14sp',
@@ -160,7 +161,7 @@ class ChatApp(App):
         }
         try:
             req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-            urllib.request.urlopen(req, timeout=10)
+            urllib.request.urlopen(req, timeout=10, context=SSL_CONTEXT)
             self.add_message(f"من ({self.username}): {msg}", is_me=True)
             self.msg_input.text = ""
         except Exception as e:
@@ -175,7 +176,7 @@ class ChatApp(App):
                     "Authorization": f"Bearer {SUPABASE_KEY}"
                 }
                 req = urllib.request.Request(url, headers=headers)
-                with urllib.request.urlopen(req, timeout=10) as resp:
+                with urllib.request.urlopen(req, timeout=10, context=SSL_CONTEXT) as resp:
                     data = json.loads(resp.read().decode('utf-8'))
                 if data:
                     for item in data:
