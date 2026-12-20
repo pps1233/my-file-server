@@ -1,7 +1,5 @@
-import json
 import time
 import threading
-
 import requests
 import certifi
 
@@ -12,7 +10,6 @@ from kivy.core.text import LabelBase, DEFAULT_FONT
 from kivy.metrics import dp
 
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.textinput import TextInput
@@ -22,14 +19,13 @@ from kivy.graphics import Color, RoundedRectangle
 from kivy.utils import get_color_from_hex
 
 
-# -----------------------------
-# SUPABASE CONFIG
-# -----------------------------
+# =====================================
+# SUPABASE SETTINGS
+# =====================================
 
 SUPABASE_URL = "https://psqxdcmiosvnhnklwucl.supabase.co"
 
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBzcXhkY21pb3N2bmhua2x3dWNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NjAxMDEsImV4cCI6MjExMzMzNjEwMX0.JqiQbpgNYGET5Ah3LcDbIbdn_3tZpqVGBmjm7ulVY"
-
 
 API_URL = SUPABASE_URL + "/rest/v1/messages"
 
@@ -37,35 +33,38 @@ HEADERS = {
     "apikey": SUPABASE_KEY,
     "Authorization": "Bearer " + SUPABASE_KEY,
     "Content-Type": "application/json",
+    "Accept": "application/json",
     "Prefer": "return=representation"
 }
+
+
+# =====================================
+# SSL
+# =====================================
 
 SSL_VERIFY = certifi.where()
 
 
-# -----------------------------
+# =====================================
 # COLORS
-# -----------------------------
+# =====================================
 
-BG = "#090F1D"
-CARD = "#111C30"
-INPUT = "#18253B"
+BG = "#080F1D"
+CARD = "#111D32"
+INPUT = "#1A2941"
 
-BLUE = "#328BFF"
-CYAN = "#52D8E8"
+BLUE = "#348BFF"
+CYAN = "#51D9E8"
+GREEN = "#35D69A"
 
-GREEN = "#31D69B"
 WHITE = "#FFFFFF"
-GRAY = "#91A0B8"
-
-MY_BUBBLE = "#123C46"
-OTHER_BUBBLE = "#172B49"
-SYSTEM_BUBBLE = "#252D40"
+GRAY = "#9AAAC0"
+RED = "#FF707A"
 
 
-# -----------------------------
+# =====================================
 # PERSIAN FONT
-# -----------------------------
+# =====================================
 
 try:
     LabelBase.register(
@@ -78,9 +77,9 @@ except Exception:
     FONT = DEFAULT_FONT
 
 
-# -----------------------------
+# =====================================
 # RTL
-# -----------------------------
+# =====================================
 
 try:
     import arabic_reshaper
@@ -94,21 +93,23 @@ except Exception:
 
 def fa(text):
 
+    text = str(text)
+
     if not HAS_RTL:
-        return str(text)
+        return text
 
     try:
         return get_display(
-            arabic_reshaper.reshape(str(text))
+            arabic_reshaper.reshape(text)
         )
 
     except Exception:
-        return str(text)
+        return text
 
 
-# -----------------------------
-# ROUNDED WIDGET
-# -----------------------------
+# =====================================
+# ROUNDED BOX
+# =====================================
 
 class RoundedBox(BoxLayout):
 
@@ -116,15 +117,12 @@ class RoundedBox(BoxLayout):
 
         super().__init__(**kwargs)
 
-        self.bg_color = get_color_from_hex(color)
-        self.radius = dp(radius)
-
         with self.canvas.before:
 
-            Color(*self.bg_color)
+            Color(*get_color_from_hex(color))
 
             self.rect = RoundedRectangle(
-                radius=[self.radius]
+                radius=[dp(radius)]
             )
 
         self.bind(
@@ -138,17 +136,16 @@ class RoundedBox(BoxLayout):
         self.rect.size = self.size
 
 
-# -----------------------------
+# =====================================
 # MESSAGE BUBBLE
-# -----------------------------
+# =====================================
 
 class MessageBubble(BoxLayout):
 
     def __init__(
         self,
-        text,
         username,
-        color,
+        message,
         is_me=False,
         **kwargs
     ):
@@ -156,16 +153,18 @@ class MessageBubble(BoxLayout):
         super().__init__(
             orientation="vertical",
             size_hint_y=None,
-            padding=(dp(12), dp(9)),
+            padding=(dp(12), dp(8)),
             spacing=dp(5),
             **kwargs
         )
 
         self.size_hint_x = 0.94
 
+        bubble_color = MY_COLOR if is_me else OTHER_COLOR
+
         with self.canvas.before:
 
-            Color(*get_color_from_hex(color))
+            Color(*get_color_from_hex(bubble_color))
 
             self.rect = RoundedRectangle(
                 radius=[dp(15)]
@@ -176,23 +175,23 @@ class MessageBubble(BoxLayout):
             size=self.update_rect
         )
 
-        name_color = GREEN if is_me else CYAN
-
-        name_label = Label(
+        name = Label(
             text=fa(username),
             font_name=FONT,
             font_size=dp(11),
-            color=get_color_from_hex(name_color),
+            color=get_color_from_hex(
+                GREEN if is_me else CYAN
+            ),
             size_hint_y=None,
-            height=dp(20),
+            height=dp(22),
             halign="right",
             valign="middle"
         )
 
-        self.add_widget(name_label)
+        self.add_widget(name)
 
         self.message_label = Label(
-            text=fa(text),
+            text=fa(message),
             font_name=FONT,
             font_size=dp(14),
             color=get_color_from_hex(WHITE),
@@ -213,17 +212,15 @@ class MessageBubble(BoxLayout):
     def update_text_size(self, instance, width):
 
         instance.text_size = (
-            max(dp(20), width - dp(4)),
+            max(dp(30), width - dp(5)),
             None
         )
 
     def update_height(self, instance, size):
 
-        instance.height = size[1] + dp(8)
+        instance.height = size[1] + dp(10)
 
-        self.height = (
-            instance.height + dp(35)
-        )
+        self.height = instance.height + dp(32)
 
     def update_rect(self, *args):
 
@@ -231,9 +228,13 @@ class MessageBubble(BoxLayout):
         self.rect.size = self.size
 
 
-# -----------------------------
+MY_COLOR = "#123E45"
+OTHER_COLOR = "#172B49"
+
+
+# =====================================
 # MAIN APP
-# -----------------------------
+# =====================================
 
 class ChatApp(App):
 
@@ -249,6 +250,8 @@ class ChatApp(App):
 
         self.seen_ids = set()
 
+        self.last_network_error = ""
+
         self.root = BoxLayout(
             orientation="vertical",
             padding=dp(15),
@@ -259,15 +262,15 @@ class ChatApp(App):
 
         return self.root
 
-    # -------------------------
+    # =================================
     # MENU
-    # -------------------------
+    # =================================
 
     def create_menu(self):
 
         self.menu = BoxLayout(
             orientation="vertical",
-            spacing=dp(16),
+            spacing=dp(15),
             padding=(dp(5), dp(35))
         )
 
@@ -275,11 +278,11 @@ class ChatApp(App):
             Label(
                 text=fa("همهمه"),
                 font_name=FONT,
-                font_size=dp(43),
+                font_size=dp(44),
                 bold=True,
                 color=get_color_from_hex(CYAN),
                 size_hint_y=None,
-                height=dp(75)
+                height=dp(80)
             )
         )
 
@@ -304,7 +307,7 @@ class ChatApp(App):
         )
 
         self.name_input = TextInput(
-            hint_text=fa("نام نمایشی خود را وارد کنید"),
+            hint_text=fa("نام نمایشی شما"),
             multiline=False,
             font_name=FONT,
             font_size=dp(15),
@@ -315,8 +318,8 @@ class ChatApp(App):
             background_active="",
             background_color=get_color_from_hex(INPUT),
             foreground_color=get_color_from_hex(WHITE),
-            cursor_color=get_color_from_hex(CYAN),
             hint_text_color=get_color_from_hex(GRAY),
+            cursor_color=get_color_from_hex(CYAN),
             base_direction="rtl"
         )
 
@@ -327,10 +330,9 @@ class ChatApp(App):
             font_name=FONT,
             font_size=dp(17),
             size_hint_y=None,
-            height=dp(55),
+            height=dp(58),
             background_normal="",
-            background_color=get_color_from_hex(BLUE),
-            color=get_color_from_hex(WHITE)
+            background_color=get_color_from_hex(BLUE)
         )
 
         enter.bind(on_press=self.enter_chat)
@@ -349,9 +351,9 @@ class ChatApp(App):
         self.root.clear_widgets()
         self.root.add_widget(self.menu)
 
-    # -------------------------
-    # CHAT SCREEN
-    # -------------------------
+    # =================================
+    # CHAT UI
+    # =================================
 
     def create_chat(self):
 
@@ -360,25 +362,23 @@ class ChatApp(App):
             spacing=dp(10)
         )
 
-        # HEADER
-
         header = RoundedBox(
             color=CARD,
             size_hint_y=None,
             height=dp(65),
-            padding=dp(10),
-            spacing=dp(8)
+            padding=dp(8),
+            spacing=dp(5)
         )
 
-        title = Label(
-            text=fa("همهمه"),
-            font_name=FONT,
-            font_size=dp(23),
-            bold=True,
-            color=get_color_from_hex(CYAN)
+        header.add_widget(
+            Label(
+                text=fa("همهمه"),
+                font_name=FONT,
+                font_size=dp(23),
+                bold=True,
+                color=get_color_from_hex(CYAN)
+            )
         )
-
-        header.add_widget(title)
 
         self.connection_label = Label(
             text=fa("در حال اتصال..."),
@@ -404,10 +404,7 @@ class ChatApp(App):
 
         self.chat.add_widget(header)
 
-        # MESSAGE AREA
-
         self.scroll = ScrollView(
-            size_hint=(1, 1),
             do_scroll_x=False
         )
 
@@ -415,7 +412,7 @@ class ChatApp(App):
             orientation="vertical",
             size_hint_y=None,
             spacing=dp(10),
-            padding=(dp(5), dp(10))
+            padding=dp(5)
         )
 
         self.messages.bind(
@@ -425,8 +422,6 @@ class ChatApp(App):
         self.scroll.add_widget(self.messages)
 
         self.chat.add_widget(self.scroll)
-
-        # INPUT AREA
 
         footer = RoundedBox(
             color=CARD,
@@ -445,8 +440,8 @@ class ChatApp(App):
             background_active="",
             background_color=get_color_from_hex(INPUT),
             foreground_color=get_color_from_hex(WHITE),
-            cursor_color=get_color_from_hex(CYAN),
             hint_text_color=get_color_from_hex(GRAY),
+            cursor_color=get_color_from_hex(CYAN),
             base_direction="rtl"
         )
 
@@ -473,12 +468,11 @@ class ChatApp(App):
         self.chat.add_widget(footer)
 
         self.root.clear_widgets()
-
         self.root.add_widget(self.chat)
 
-    # -------------------------
-    # ENTER
-    # -------------------------
+    # =================================
+    # ENTER CHAT
+    # =================================
 
     def enter_chat(self, instance):
 
@@ -500,6 +494,8 @@ class ChatApp(App):
 
         self.seen_ids.clear()
 
+        self.last_network_error = ""
+
         self.create_chat()
 
         self.add_system_message(
@@ -511,18 +507,15 @@ class ChatApp(App):
             daemon=True
         ).start()
 
-    # -------------------------
+    # =================================
     # ADD MESSAGE
-    # -------------------------
+    # =================================
 
-    def add_message(self, username, text, is_me=False):
-
-        color = MY_BUBBLE if is_me else OTHER_BUBBLE
+    def add_message(self, username, message, is_me=False):
 
         bubble = MessageBubble(
-            text=text,
             username=username,
-            color=color,
+            message=message,
             is_me=is_me
         )
 
@@ -537,30 +530,46 @@ class ChatApp(App):
             0.15
         )
 
-    def add_system_message(self, text):
+    def add_system_message(self, message):
 
         label = Label(
-            text=fa(text),
+            text=fa(message),
             font_name=FONT,
             font_size=dp(11),
             color=get_color_from_hex(GRAY),
             size_hint_y=None,
-            height=dp(35)
+            height=dp(40),
+            halign="center",
+            valign="middle"
+        )
+
+        label.bind(
+            width=lambda instance, width:
+            setattr(instance, "text_size", (width, None))
         )
 
         self.messages.add_widget(label)
 
-    # -------------------------
-    # CONNECTION STATUS
-    # -------------------------
+        Clock.schedule_once(
+            lambda dt: setattr(
+                self.scroll,
+                "scroll_y",
+                0
+            ),
+            0.15
+        )
 
-    def set_status(self, text, color=GRAY):
+    # =================================
+    # STATUS
+    # =================================
+
+    def set_status(self, message, color=GRAY):
 
         def update(dt):
 
             if hasattr(self, "connection_label"):
 
-                self.connection_label.text = fa(text)
+                self.connection_label.text = fa(message)
 
                 self.connection_label.color = (
                     get_color_from_hex(color)
@@ -568,32 +577,32 @@ class ChatApp(App):
 
         Clock.schedule_once(update, 0)
 
-    # -------------------------
+    # =================================
     # SEND MESSAGE
-    # -------------------------
+    # =================================
 
     def send_message(self, instance):
 
-        msg = self.msg_input.text.strip()
+        message = self.msg_input.text.strip()
 
-        if not msg:
+        if not message:
             return
 
         self.msg_input.text = ""
 
         threading.Thread(
             target=self._send_request,
-            args=(msg,),
+            args=(message,),
             daemon=True
         ).start()
 
-    def _send_request(self, msg):
+    def _send_request(self, message):
 
         try:
 
             body = {
                 "user": self.username,
-                "text": msg,
+                "text": message,
                 "ts": time.time()
             }
 
@@ -601,40 +610,43 @@ class ChatApp(App):
                 API_URL,
                 headers=HEADERS,
                 json=body,
-                timeout=(8, 15),
+                timeout=(10, 20),
                 verify=SSL_VERIFY
             )
 
-            response.raise_for_status()
+            if response.status_code not in (200, 201):
+
+                raise Exception(
+                    "HTTP "
+                    + str(response.status_code)
+                    + ": "
+                    + response.text[:400]
+                )
 
             data = response.json()
 
             if data:
 
-                item = data[0]
+                item_id = int(data[0]["id"])
 
-                item_id = item.get("id")
-
-                if item_id is not None:
-
-                    self.last_id = max(
-                        self.last_id,
-                        int(item_id)
-                    )
-
-                    self.seen_ids.add(int(item_id))
-
-                Clock.schedule_once(
-                    lambda dt: self.add_message(
-                        self.username,
-                        msg,
-                        True
-                    ),
-                    0
+                self.last_id = max(
+                    self.last_id,
+                    item_id
                 )
 
+                self.seen_ids.add(item_id)
+
+            Clock.schedule_once(
+                lambda dt: self.add_message(
+                    self.username,
+                    message,
+                    True
+                ),
+                0
+            )
+
             self.set_status(
-                "متصل",
+                "متصل به سرور",
                 GREEN
             )
 
@@ -650,13 +662,13 @@ class ChatApp(App):
             )
 
             self.set_status(
-                "خطا در اتصال",
-                "#FF7777"
+                "خطا در ارسال",
+                RED
             )
 
-    # -------------------------
+    # =================================
     # RECEIVE MESSAGES
-    # -------------------------
+    # =================================
 
     def _poll_loop(self):
 
@@ -685,11 +697,18 @@ class ChatApp(App):
                     API_URL,
                     headers=HEADERS,
                     params=params,
-                    timeout=(8, 15),
+                    timeout=(10, 20),
                     verify=SSL_VERIFY
                 )
 
-                response.raise_for_status()
+                if response.status_code != 200:
+
+                    raise Exception(
+                        "HTTP "
+                        + str(response.status_code)
+                        + ": "
+                        + response.text[:400]
+                    )
 
                 data = response.json()
 
@@ -719,21 +738,21 @@ class ChatApp(App):
                         "کاربر"
                     )
 
-                    text = item.get(
+                    message = item.get(
                         "text",
                         ""
                     )
 
                     if username == self.username:
-
                         continue
 
                     Clock.schedule_once(
                         lambda dt,
                         u=username,
-                        t=text: self.add_message(
+                        m=message:
+                        self.add_message(
                             u,
-                            t,
+                            m,
                             False
                         ),
                         0
@@ -744,22 +763,28 @@ class ChatApp(App):
                     GREEN
                 )
 
+                self.last_network_error = ""
+
             except Exception as e:
 
                 error = str(e)
 
                 self.set_status(
                     "عدم اتصال",
-                    "#FF7777"
+                    RED
                 )
 
-                Clock.schedule_once(
-                    lambda dt, err=error:
-                    self.add_system_message(
-                        "مشکل ارتباط: " + err
-                    ),
-                    0
-                )
+                if error != self.last_network_error:
+
+                    self.last_network_error = error
+
+                    Clock.schedule_once(
+                        lambda dt, err=error:
+                        self.add_system_message(
+                            "خطای سرور: " + err
+                        ),
+                        0
+                    )
 
             for _ in range(30):
 
@@ -768,9 +793,9 @@ class ChatApp(App):
 
                 time.sleep(0.1)
 
-    # -------------------------
-    # BACK TO MENU
-    # -------------------------
+    # =================================
+    # BACK
+    # =================================
 
     def back_to_menu(self, instance):
 
@@ -783,9 +808,9 @@ class ChatApp(App):
         self.running = False
 
 
-# -----------------------------
-# RUN
-# -----------------------------
+# =====================================
+# START
+# =====================================
 
 if __name__ == "__main__":
 
