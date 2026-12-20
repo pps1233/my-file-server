@@ -4,7 +4,7 @@ package.name = hamhameh
 package.domain = org.example
 
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas
+source.include_exts = py,png,jpg,kv,atlas,ttf
 
 version = 0.1
 requirements = python3,kivy==2.3.2
