@@ -7,7 +7,7 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,ttf,wav,mp3,ogg
 
 version = 0.1
-requirements = python3,kivy==2.3.2,arabic-reshaper,python-bidi
+requirements = python3,kivy==2.3.2,arabic-reshaper,python-bidi,openssl
 
 orientation = portrait
 
