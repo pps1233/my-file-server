@@ -1,4 +1,3 @@
-import os
 import time
 import threading
 import requests
@@ -21,9 +20,9 @@ from kivy.graphics import Color, RoundedRectangle
 from kivy.utils import get_color_from_hex
 
 
-# =========================================
-# SUPABASE CONFIGURATION
-# =========================================
+# =====================================
+# SUPABASE
+# =====================================
 
 SUPABASE_URL = "https://psqxdcmiosvnhnklwucl.supabase.co"
 
@@ -32,10 +31,6 @@ SUPABASE_KEY = "sb_publishable_XnCyxjR9kbMs_RmNBbfQ4Q_SaLl6P2C"
 API_URL = SUPABASE_URL + "/rest/v1/messages"
 
 AUTH_URL = SUPABASE_URL + "/auth/v1"
-
-SIGNUP_URL = AUTH_URL + "/signup"
-
-REFRESH_URL = AUTH_URL + "/token?grant_type=refresh_token"
 
 SSL_VERIFY = certifi.where()
 
@@ -46,16 +41,9 @@ BASE_HEADERS = {
 }
 
 
-# =========================================
-# DATABASE COLUMNS
-# =========================================
-
-SELECT_COLUMNS = 'id,"User","Text",ts,sender_id'
-
-
-# =========================================
+# =====================================
 # COLORS
-# =========================================
+# =====================================
 
 BG = "#080F1D"
 CARD = "#111D32"
@@ -73,9 +61,9 @@ MY_COLOR = "#123E45"
 OTHER_COLOR = "#172B49"
 
 
-# =========================================
-# PERSIAN FONT
-# =========================================
+# =====================================
+# FONT
+# =====================================
 
 try:
     LabelBase.register(
@@ -88,14 +76,13 @@ except Exception:
     FONT = DEFAULT_FONT
 
 
-# =========================================
-# RTL SUPPORT
-# =========================================
+# =====================================
+# RTL
+# =====================================
 
 try:
     import arabic_reshaper
     from bidi.algorithm import get_display
-
     HAS_RTL = True
 
 except Exception:
@@ -118,9 +105,9 @@ def fa(text):
         return text
 
 
-# =========================================
+# =====================================
 # ROUNDED BOX
-# =========================================
+# =====================================
 
 class RoundedBox(BoxLayout):
 
@@ -147,14 +134,16 @@ class RoundedBox(BoxLayout):
         self.rect.size = self.size
 
 
-# =========================================
+# =====================================
 # MESSAGE BUBBLE
-# =========================================
+# =====================================
 
 class MessageBubble(BoxLayout):
 
     def __init__(
         self,
+        app,
+        item_id,
         username,
         message,
         is_me=False,
@@ -169,11 +158,12 @@ class MessageBubble(BoxLayout):
             **kwargs
         )
 
+        self.app = app
+        self.item_id = item_id
+
         self.size_hint_x = 0.94
 
-        bubble_color = (
-            MY_COLOR if is_me else OTHER_COLOR
-        )
+        bubble_color = MY_COLOR if is_me else OTHER_COLOR
 
         with self.canvas.before:
 
@@ -220,6 +210,24 @@ class MessageBubble(BoxLayout):
 
         self.add_widget(self.message_label)
 
+        if is_me:
+
+            delete = Button(
+                text=fa("حذف پیام"),
+                font_name=FONT,
+                font_size=dp(10),
+                size_hint=(None, None),
+                size=(dp(75), dp(30)),
+                background_normal="",
+                background_color=get_color_from_hex(RED)
+            )
+
+            delete.bind(
+                on_press=self.delete_message
+            )
+
+            self.add_widget(delete)
+
         self.height = dp(65)
 
     def update_text_size(self, instance, width):
@@ -233,17 +241,29 @@ class MessageBubble(BoxLayout):
 
         instance.height = size[1] + dp(10)
 
-        self.height = instance.height + dp(32)
+        extra = dp(32)
+
+        if len(self.children) > 2:
+            extra += dp(35)
+
+        self.height = instance.height + extra
 
     def update_rect(self, *args):
 
         self.rect.pos = self.pos
         self.rect.size = self.size
 
+    def delete_message(self, instance):
 
-# =========================================
-# MAIN APPLICATION
-# =========================================
+        self.app.delete_message(
+            self.item_id,
+            self
+        )
+
+
+# =====================================
+# MAIN APP
+# =====================================
 
 class ChatApp(App):
 
@@ -256,7 +276,6 @@ class ChatApp(App):
         self.user_id = None
 
         self.access_token = None
-
         self.refresh_token = None
 
         self.running = False
@@ -265,14 +284,7 @@ class ChatApp(App):
 
         self.seen_ids = set()
 
-        self.last_network_error = ""
-
-        self.auth_store = JsonStore(
-            os.path.join(
-                self.user_data_dir,
-                "session.json"
-            )
-        )
+        self.store = JsonStore("session.json")
 
         self.root = BoxLayout(
             orientation="vertical",
@@ -284,25 +296,59 @@ class ChatApp(App):
 
         return self.root
 
-    # =====================================
-    # AUTH HEADERS
-    # =====================================
+    # =================================
+    # AUTHENTICATION
+    # =================================
 
-    def auth_headers(self):
+    def authenticate(self):
 
-        headers = dict(BASE_HEADERS)
+        if self.store.exists("session"):
 
-        if self.access_token:
+            old = self.store.get("session")
 
-            headers["Authorization"] = (
-                "Bearer " + self.access_token
-            )
+            refresh = old.get("refresh_token")
 
-        return headers
+            if refresh:
 
-    # =====================================
-    # SAVE SESSION
-    # =====================================
+                try:
+
+                    response = requests.post(
+                        AUTH_URL + "/token?grant_type=refresh_token",
+                        headers=BASE_HEADERS,
+                        json={"refresh_token": refresh},
+                        timeout=(10, 20),
+                        verify=SSL_VERIFY
+                    )
+
+                    response.raise_for_status()
+
+                    data = response.json()
+
+                    self.save_session(data)
+
+                    return True
+
+                except Exception:
+                    pass
+
+        response = requests.post(
+            AUTH_URL + "/signup",
+            headers=BASE_HEADERS,
+            json={},
+            timeout=(10, 20),
+            verify=SSL_VERIFY
+        )
+
+        response.raise_for_status()
+
+        data = response.json()
+
+        if not data.get("access_token"):
+            raise Exception("ورود ناشناس انجام نشد")
+
+        self.save_session(data)
+
+        return True
 
     def save_session(self, data):
 
@@ -312,92 +358,26 @@ class ChatApp(App):
 
         self.user_id = data["user"]["id"]
 
-        self.auth_store.put(
+        self.store.put(
             "session",
             access_token=self.access_token,
             refresh_token=self.refresh_token,
             user_id=self.user_id
         )
 
-    # =====================================
-    # RESTORE OR CREATE SESSION
-    # =====================================
+    def auth_headers(self):
 
-    def authenticate(self):
+        headers = dict(BASE_HEADERS)
 
-        # Try restoring previous session
-
-        if self.auth_store.exists("session"):
-
-            saved = self.auth_store.get("session")
-
-            old_refresh = saved.get("refresh_token")
-
-            if old_refresh:
-
-                response = requests.post(
-                    REFRESH_URL,
-                    headers=BASE_HEADERS,
-                    json={
-                        "refresh_token": old_refresh
-                    },
-                    timeout=(10, 20),
-                    verify=SSL_VERIFY
-                )
-
-                if response.status_code == 200:
-
-                    self.save_session(response.json())
-
-                    return
-
-                # If refresh fails, create a new
-                # anonymous session below.
-
-        # Create anonymous user
-
-        response = requests.post(
-            SIGNUP_URL,
-            headers=BASE_HEADERS,
-            json={},
-            timeout=(10, 20),
-            verify=SSL_VERIFY
+        headers["Authorization"] = (
+            "Bearer " + self.access_token
         )
 
-        if response.status_code not in (200, 201):
+        return headers
 
-            raise Exception(
-                "Anonymous login failed: "
-                + str(response.status_code)
-                + " "
-                + response.text[:400]
-            )
-
-        data = response.json()
-
-        if not data.get("access_token"):
-
-            raise Exception(
-                "Supabase did not return an access token."
-            )
-
-        if not data.get("refresh_token"):
-
-            raise Exception(
-                "Supabase did not return a refresh token."
-            )
-
-        if not data.get("user"):
-
-            raise Exception(
-                "Supabase did not return a user."
-            )
-
-        self.save_session(data)
-
-    # =====================================
-    # MAIN MENU
-    # =====================================
+    # =================================
+    # MENU
+    # =================================
 
     def create_menu(self):
 
@@ -427,15 +407,6 @@ class ChatApp(App):
                 color=get_color_from_hex(GRAY),
                 size_hint_y=None,
                 height=dp(35)
-            )
-        )
-
-        self.menu.add_widget(
-            Label(
-                text=fa("به جمع همهمه خوش آمدید"),
-                font_name=FONT,
-                font_size=dp(17),
-                color=get_color_from_hex(WHITE)
             )
         )
 
@@ -484,83 +455,9 @@ class ChatApp(App):
         self.root.clear_widgets()
         self.root.add_widget(self.menu)
 
-    # =====================================
-    # ENTER CHAT
-    # =====================================
-
-    def enter_chat(self, instance):
-
-        name = self.name_input.text.strip()
-
-        if not name:
-
-            self.status_label.text = fa(
-                "لطفاً نام خود را وارد کنید"
-            )
-
-            return
-
-        self.username = name
-
-        self.status_label.text = fa(
-            "در حال ورود امن..."
-        )
-
-        threading.Thread(
-            target=self._login_thread,
-            daemon=True
-        ).start()
-
-    def _login_thread(self):
-
-        try:
-
-            self.authenticate()
-
-            Clock.schedule_once(
-                lambda dt: self._login_success(),
-                0
-            )
-
-        except Exception as e:
-
-            error = str(e)
-
-            Clock.schedule_once(
-                lambda dt: self._login_failed(error),
-                0
-            )
-
-    def _login_success(self):
-
-        self.running = True
-
-        self.last_id = 0
-
-        self.seen_ids.clear()
-
-        self.last_network_error = ""
-
-        self.create_chat()
-
-        self.add_system_message(
-            "ورود شما با موفقیت انجام شد!"
-        )
-
-        threading.Thread(
-            target=self._poll_loop,
-            daemon=True
-        ).start()
-
-    def _login_failed(self, error):
-
-        self.status_label.text = fa(
-            "خطا در ورود: " + error[:180]
-        )
-
-    # =====================================
-    # CHAT INTERFACE
-    # =====================================
+    # =================================
+    # CHAT
+    # =================================
 
     def create_chat(self):
 
@@ -677,13 +574,89 @@ class ChatApp(App):
         self.root.clear_widgets()
         self.root.add_widget(self.chat)
 
-    # =====================================
-    # DISPLAY MESSAGES
-    # =====================================
+    # =================================
+    # ENTER
+    # =================================
 
-    def add_message(self, username, message, is_me=False):
+    def enter_chat(self, instance):
+
+        name = self.name_input.text.strip()
+
+        if not name:
+            self.status_label.text = fa(
+                "لطفاً نام خود را وارد کنید"
+            )
+            return
+
+        self.username = name
+
+        self.status_label.text = fa(
+            "در حال اتصال..."
+        )
+
+        threading.Thread(
+            target=self._login,
+            daemon=True
+        ).start()
+
+    def _login(self):
+
+        try:
+
+            self.authenticate()
+
+            Clock.schedule_once(
+                lambda dt: self.start_chat(),
+                0
+            )
+
+        except Exception as e:
+
+            error = str(e)
+
+            Clock.schedule_once(
+                lambda dt: setattr(
+                    self.status_label,
+                    "text",
+                    fa("خطای ورود: " + error[:150])
+                ),
+                0
+            )
+
+    def start_chat(self):
+
+        self.running = True
+
+        self.last_id = 0
+
+        self.seen_ids.clear()
+
+        self.create_chat()
+
+        self.add_system_message(
+            "به همهمه خوش آمدید!"
+        )
+
+        threading.Thread(
+            target=self._poll_loop,
+            daemon=True
+        ).start()
+
+    # =================================
+    # DISPLAY
+    # =================================
+
+    def add_message(
+        self,
+        item_id,
+        username,
+        message,
+        is_me=False
+    ):
 
         bubble = MessageBubble(
+            app=self,
+            item_id=item_id,
             username=username,
             message=message,
             is_me=is_me
@@ -720,9 +693,9 @@ class ChatApp(App):
 
         self.messages.add_widget(label)
 
-    # =====================================
-    # CONNECTION STATUS
-    # =====================================
+    # =================================
+    # STATUS
+    # =================================
 
     def set_status(self, message, color=GRAY):
 
@@ -738,9 +711,9 @@ class ChatApp(App):
 
         Clock.schedule_once(update, 0)
 
-    # =====================================
-    # SEND MESSAGE
-    # =====================================
+    # =================================
+    # SEND
+    # =================================
 
     def send_message(self, instance):
 
@@ -768,44 +741,44 @@ class ChatApp(App):
                 "sender_id": self.user_id
             }
 
+            headers = self.auth_headers()
+
+            headers["Prefer"] = "return=representation"
+
             response = requests.post(
                 API_URL,
-                headers=self.auth_headers(),
+                headers=headers,
                 json=body,
                 timeout=(10, 20),
                 verify=SSL_VERIFY
             )
 
-            if response.status_code not in (200, 201):
-
-                raise Exception(
-                    "HTTP "
-                    + str(response.status_code)
-                    + ": "
-                    + response.text[:400]
-                )
+            response.raise_for_status()
 
             data = response.json()
 
             if data:
 
-                item_id = int(data[0]["id"])
+                item = data[0]
 
-                self.seen_ids.add(item_id)
+                item_id = int(item["id"])
 
                 self.last_id = max(
                     self.last_id,
                     item_id
                 )
 
-            Clock.schedule_once(
-                lambda dt: self.add_message(
-                    self.username,
-                    message,
-                    True
-                ),
-                0
-            )
+                self.seen_ids.add(item_id)
+
+                Clock.schedule_once(
+                    lambda dt: self.add_message(
+                        item_id,
+                        self.username,
+                        message,
+                        True
+                    ),
+                    0
+                )
 
             self.set_status(
                 "متصل به سرور",
@@ -818,7 +791,7 @@ class ChatApp(App):
 
             Clock.schedule_once(
                 lambda dt: self.add_system_message(
-                    "خطای ارسال: " + error
+                    "خطای ارسال: " + error[:150]
                 ),
                 0
             )
@@ -828,9 +801,9 @@ class ChatApp(App):
                 RED
             )
 
-    # =====================================
-    # RECEIVE MESSAGES
-    # =====================================
+    # =================================
+    # RECEIVE
+    # =================================
 
     def _poll_loop(self):
 
@@ -841,7 +814,7 @@ class ChatApp(App):
                 if self.last_id == 0:
 
                     params = {
-                        "select": SELECT_COLUMNS,
+                        "select": 'id,"User","Text",ts,sender_id',
                         "order": "id.desc",
                         "limit": "100"
                     }
@@ -849,7 +822,7 @@ class ChatApp(App):
                 else:
 
                     params = {
-                        "select": SELECT_COLUMNS,
+                        "select": 'id,"User","Text",ts,sender_id',
                         "id": "gt." + str(self.last_id),
                         "order": "id.asc",
                         "limit": "100"
@@ -863,15 +836,51 @@ class ChatApp(App):
                     verify=SSL_VERIFY
                 )
 
-                if response.status_code != 200:
-
-                    raise Exception(
-                        "HTTP "
-                        + str(response.status_code)
-                        + ": "
-                        + response.text[:400]
-                    )
+                response.raise_for_status()
 
                 data = response.json()
 
-                if self.last_id =
+                if self.last_id == 0:
+                    data.reverse()
+
+                for item in data:
+
+                    if not self.running:
+                        break
+
+                    item_id = int(item["id"])
+
+                    if item_id in self.seen_ids:
+                        continue
+
+                    self.seen_ids.add(item_id)
+
+                    self.last_id = max(
+                        self.last_id,
+                        item_id
+                    )
+
+                    username = item.get(
+                        "User",
+                        "کاربر"
+                    )
+
+                    message = item.get(
+                        "Text",
+                        ""
+                    )
+
+                    sender = item.get("sender_id")
+
+                    is_me = sender == self.user_id
+
+                    Clock.schedule_once(
+                        lambda dt,
+                        i=item_id,
+                        u=username,
+                        m=message,
+                        mine=is_me:
+                        self.add_message(
+                            i,
+                            u,
+               
