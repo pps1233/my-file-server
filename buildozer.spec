@@ -4,10 +4,10 @@ package.name = hamhameh
 package.domain = org.example
 
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,ttf
+source.include_exts = py,png,jpg,kv,atlas,ttf,wav,mp3,ogg
 
 version = 0.1
-requirements = python3,kivy==2.3.2
+requirements = python3,kivy==2.3.2,arabic-reshaper,python-bidi
 
 orientation = portrait
 
