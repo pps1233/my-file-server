@@ -19,9 +19,9 @@ from kivy.graphics import Color, RoundedRectangle
 from kivy.utils import get_color_from_hex
 
 
-# =====================================
-# SUPABASE SETTINGS
-# =====================================
+# =========================================
+# SUPABASE CONFIGURATION
+# =========================================
 
 SUPABASE_URL = "https://psqxdcmiosvnhnklwucl.supabase.co"
 
@@ -39,9 +39,21 @@ HEADERS = {
 SSL_VERIFY = certifi.where()
 
 
-# =====================================
+# =========================================
+# DATABASE COLUMN NAMES
+# =========================================
+
+COL_ID = "id"
+COL_USER = "User"
+COL_TEXT = "Text"
+COL_TIME = "ts"
+
+SELECT_COLUMNS = 'id,"User","Text",ts'
+
+
+# =========================================
 # COLORS
-# =====================================
+# =========================================
 
 BG = "#080F1D"
 CARD = "#111D32"
@@ -59,9 +71,9 @@ MY_COLOR = "#123E45"
 OTHER_COLOR = "#172B49"
 
 
-# =====================================
+# =========================================
 # PERSIAN FONT
-# =====================================
+# =========================================
 
 try:
     LabelBase.register(
@@ -74,9 +86,9 @@ except Exception:
     FONT = DEFAULT_FONT
 
 
-# =====================================
-# RTL
-# =====================================
+# =========================================
+# RTL SUPPORT
+# =========================================
 
 try:
     import arabic_reshaper
@@ -104,9 +116,9 @@ def fa(text):
         return text
 
 
-# =====================================
+# =========================================
 # ROUNDED BOX
-# =====================================
+# =========================================
 
 class RoundedBox(BoxLayout):
 
@@ -133,9 +145,9 @@ class RoundedBox(BoxLayout):
         self.rect.size = self.size
 
 
-# =====================================
+# =========================================
 # MESSAGE BUBBLE
-# =====================================
+# =========================================
 
 class MessageBubble(BoxLayout):
 
@@ -157,7 +169,9 @@ class MessageBubble(BoxLayout):
 
         self.size_hint_x = 0.94
 
-        bubble_color = MY_COLOR if is_me else OTHER_COLOR
+        bubble_color = (
+            MY_COLOR if is_me else OTHER_COLOR
+        )
 
         with self.canvas.before:
 
@@ -225,9 +239,9 @@ class MessageBubble(BoxLayout):
         self.rect.size = self.size
 
 
-# =====================================
-# MAIN APP
-# =====================================
+# =========================================
+# MAIN APPLICATION
+# =========================================
 
 class ChatApp(App):
 
@@ -255,9 +269,9 @@ class ChatApp(App):
 
         return self.root
 
-    # =================================
-    # MENU
-    # =================================
+    # =====================================
+    # MAIN MENU
+    # =====================================
 
     def create_menu(self):
 
@@ -344,9 +358,9 @@ class ChatApp(App):
         self.root.clear_widgets()
         self.root.add_widget(self.menu)
 
-    # =================================
-    # CHAT UI
-    # =================================
+    # =====================================
+    # CHAT INTERFACE
+    # =====================================
 
     def create_chat(self):
 
@@ -463,9 +477,9 @@ class ChatApp(App):
         self.root.clear_widgets()
         self.root.add_widget(self.chat)
 
-    # =================================
+    # =====================================
     # ENTER CHAT
-    # =================================
+    # =====================================
 
     def enter_chat(self, instance):
 
@@ -500,9 +514,9 @@ class ChatApp(App):
             daemon=True
         ).start()
 
-    # =================================
-    # DISPLAY MESSAGE
-    # =================================
+    # =====================================
+    # DISPLAY MESSAGES
+    # =====================================
 
     def add_message(self, username, message, is_me=False):
 
@@ -543,9 +557,9 @@ class ChatApp(App):
 
         self.messages.add_widget(label)
 
-    # =================================
+    # =====================================
     # CONNECTION STATUS
-    # =================================
+    # =====================================
 
     def set_status(self, message, color=GRAY):
 
@@ -561,9 +575,9 @@ class ChatApp(App):
 
         Clock.schedule_once(update, 0)
 
-    # =================================
+    # =====================================
     # SEND MESSAGE
-    # =================================
+    # =====================================
 
     def send_message(self, instance):
 
@@ -585,14 +599,8 @@ class ChatApp(App):
         try:
 
             body = {
-
-                # IMPORTANT:
-                # Database column is User (capital U)
-
                 "User": self.username,
-
-                "text": message,
-
+                "Text": message,
                 "ts": time.time()
             }
 
@@ -618,9 +626,6 @@ class ChatApp(App):
             if data:
 
                 item_id = int(data[0]["id"])
-
-                # Mark our message as already displayed.
-                # Polling will still advance last_id.
 
                 self.seen_ids.add(item_id)
 
@@ -654,9 +659,9 @@ class ChatApp(App):
                 RED
             )
 
-    # =================================
+    # =====================================
     # RECEIVE MESSAGES
-    # =================================
+    # =====================================
 
     def _poll_loop(self):
 
@@ -667,24 +672,17 @@ class ChatApp(App):
                 if self.last_id == 0:
 
                     params = {
-
-                        "select": 'id,"User",text,ts',
-
+                        "select": SELECT_COLUMNS,
                         "order": "id.desc",
-
                         "limit": "100"
                     }
 
                 else:
 
                     params = {
-
-                        "select": 'id,"User",text,ts',
-
+                        "select": SELECT_COLUMNS,
                         "id": "gt." + str(self.last_id),
-
                         "order": "id.asc",
-
                         "limit": "100"
                     }
 
@@ -728,16 +726,13 @@ class ChatApp(App):
 
                     self.seen_ids.add(item_id)
 
-                    # IMPORTANT:
-                    # Read capital U column.
-
                     username = item.get(
                         "User",
                         "کاربر"
                     )
 
                     message = item.get(
-                        "text",
+                        "Text",
                         ""
                     )
 
@@ -791,9 +786,9 @@ class ChatApp(App):
 
                 time.sleep(0.1)
 
-    # =================================
+    # =====================================
     # BACK TO MENU
-    # =================================
+    # =====================================
 
     def back_to_menu(self, instance):
 
@@ -806,9 +801,9 @@ class ChatApp(App):
         self.running = False
 
 
-# =====================================
-# START
-# =====================================
+# =========================================
+# START APPLICATION
+# =========================================
 
 if __name__ == "__main__":
 
