@@ -20,7 +20,7 @@ from kivy.utils import get_color_from_hex
 
 
 # =====================================
-# SUPABASE CONFIGURATION
+# SUPABASE SETTINGS
 # =====================================
 
 SUPABASE_URL = "https://psqxdcmiosvnhnklwucl.supabase.co"
@@ -75,7 +75,7 @@ except Exception:
 
 
 # =====================================
-# RTL SUPPORT
+# RTL
 # =====================================
 
 try:
@@ -226,7 +226,7 @@ class MessageBubble(BoxLayout):
 
 
 # =====================================
-# MAIN APPLICATION
+# MAIN APP
 # =====================================
 
 class ChatApp(App):
@@ -256,7 +256,7 @@ class ChatApp(App):
         return self.root
 
     # =================================
-    # MAIN MENU
+    # MENU
     # =================================
 
     def create_menu(self):
@@ -345,7 +345,7 @@ class ChatApp(App):
         self.root.add_widget(self.menu)
 
     # =================================
-    # CHAT INTERFACE
+    # CHAT UI
     # =================================
 
     def create_chat(self):
@@ -501,7 +501,7 @@ class ChatApp(App):
         ).start()
 
     # =================================
-    # DISPLAY MESSAGES
+    # DISPLAY MESSAGE
     # =================================
 
     def add_message(self, username, message, is_me=False):
@@ -585,8 +585,14 @@ class ChatApp(App):
         try:
 
             body = {
-                "user": self.username,
+
+                # IMPORTANT:
+                # Database column is User (capital U)
+
+                "User": self.username,
+
                 "text": message,
+
                 "ts": time.time()
             }
 
@@ -613,10 +619,8 @@ class ChatApp(App):
 
                 item_id = int(data[0]["id"])
 
-                self.last_id = max(
-                    self.last_id,
-                    item_id
-                )
+                # Mark our message as already displayed.
+                # Polling will still advance last_id.
 
                 self.seen_ids.add(item_id)
 
@@ -663,17 +667,24 @@ class ChatApp(App):
                 if self.last_id == 0:
 
                     params = {
-                        "select": "id,user,text,ts",
+
+                        "select": 'id,"User",text,ts',
+
                         "order": "id.desc",
+
                         "limit": "100"
                     }
 
                 else:
 
                     params = {
-                        "select": "id,user,text,ts",
+
+                        "select": 'id,"User",text,ts',
+
                         "id": "gt." + str(self.last_id),
+
                         "order": "id.asc",
+
                         "limit": "100"
                     }
 
@@ -707,18 +718,21 @@ class ChatApp(App):
 
                     item_id = int(item["id"])
 
-                    if item_id in self.seen_ids:
-                        continue
-
-                    self.seen_ids.add(item_id)
-
                     self.last_id = max(
                         self.last_id,
                         item_id
                     )
 
+                    if item_id in self.seen_ids:
+                        continue
+
+                    self.seen_ids.add(item_id)
+
+                    # IMPORTANT:
+                    # Read capital U column.
+
                     username = item.get(
-                        "user",
+                        "User",
                         "کاربر"
                     )
 
@@ -793,7 +807,7 @@ class ChatApp(App):
 
 
 # =====================================
-# START APPLICATION
+# START
 # =====================================
 
 if __name__ == "__main__":
