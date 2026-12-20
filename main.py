@@ -20,27 +20,21 @@ from kivy.utils import get_color_from_hex
 
 
 # =====================================
-# SUPABASE SETTINGS
+# SUPABASE CONFIGURATION
 # =====================================
 
 SUPABASE_URL = "https://psqxdcmiosvnhnklwucl.supabase.co"
 
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBzcXhkY21pb3N2bmhua2x3dWNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NjAxMDEsImV4cCI6MjExMzMzNjEwMX0.JqiQbpgNYGET5Ah3LcDbIbdn_3tZpqVGBmjm7ulVY"
+SUPABASE_KEY = "sb_publishable_XnCyxjR9kbMs_RmNBbfQ4Q_SaLl6P2C"
 
 API_URL = SUPABASE_URL + "/rest/v1/messages"
 
 HEADERS = {
     "apikey": SUPABASE_KEY,
-    "Authorization": "Bearer " + SUPABASE_KEY,
     "Content-Type": "application/json",
     "Accept": "application/json",
     "Prefer": "return=representation"
 }
-
-
-# =====================================
-# SSL
-# =====================================
 
 SSL_VERIFY = certifi.where()
 
@@ -61,6 +55,9 @@ WHITE = "#FFFFFF"
 GRAY = "#9AAAC0"
 RED = "#FF707A"
 
+MY_COLOR = "#123E45"
+OTHER_COLOR = "#172B49"
+
 
 # =====================================
 # PERSIAN FONT
@@ -78,7 +75,7 @@ except Exception:
 
 
 # =====================================
-# RTL
+# RTL SUPPORT
 # =====================================
 
 try:
@@ -228,12 +225,8 @@ class MessageBubble(BoxLayout):
         self.rect.size = self.size
 
 
-MY_COLOR = "#123E45"
-OTHER_COLOR = "#172B49"
-
-
 # =====================================
-# MAIN APP
+# MAIN APPLICATION
 # =====================================
 
 class ChatApp(App):
@@ -263,7 +256,7 @@ class ChatApp(App):
         return self.root
 
     # =================================
-    # MENU
+    # MAIN MENU
     # =================================
 
     def create_menu(self):
@@ -352,7 +345,7 @@ class ChatApp(App):
         self.root.add_widget(self.menu)
 
     # =================================
-    # CHAT UI
+    # CHAT INTERFACE
     # =================================
 
     def create_chat(self):
@@ -508,7 +501,7 @@ class ChatApp(App):
         ).start()
 
     # =================================
-    # ADD MESSAGE
+    # DISPLAY MESSAGES
     # =================================
 
     def add_message(self, username, message, is_me=False):
@@ -538,7 +531,7 @@ class ChatApp(App):
             font_size=dp(11),
             color=get_color_from_hex(GRAY),
             size_hint_y=None,
-            height=dp(40),
+            height=dp(45),
             halign="center",
             valign="middle"
         )
@@ -550,17 +543,8 @@ class ChatApp(App):
 
         self.messages.add_widget(label)
 
-        Clock.schedule_once(
-            lambda dt: setattr(
-                self.scroll,
-                "scroll_y",
-                0
-            ),
-            0.15
-        )
-
     # =================================
-    # STATUS
+    # CONNECTION STATUS
     # =================================
 
     def set_status(self, message, color=GRAY):
@@ -794,7 +778,7 @@ class ChatApp(App):
                 time.sleep(0.1)
 
     # =================================
-    # BACK
+    # BACK TO MENU
     # =================================
 
     def back_to_menu(self, instance):
@@ -809,7 +793,7 @@ class ChatApp(App):
 
 
 # =====================================
-# START
+# START APPLICATION
 # =====================================
 
 if __name__ == "__main__":
