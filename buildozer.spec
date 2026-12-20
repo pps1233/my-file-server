@@ -1,6 +1,6 @@
 [app]
-title = P.HAK.SERVER
-package.name = fileserver
+title = همهمه
+package.name = hamhameh
 package.domain = org.example
 
 source.dir = .
@@ -11,8 +11,7 @@ requirements = python3,kivy==2.3.2
 
 orientation = portrait
 
-android.permissions = INTERNET, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE, MANAGE_EXTERNAL_STORAGE
-android.requestLegacyExternalStorage = True
+android.permissions = INTERNET
 android.api = 36
 android.minapi = 21
 android.ndk = 29
