@@ -11,7 +11,7 @@ source.include_exts = py,png,jpg,kv,atlas,ttf,wav,mp3,ogg
 
 version = 0.3
 
-requirements = python3,kivy==2.3.2,requests,certifi,urllib3,charset-normalizer,idna,openssl,arabic-reshaper,python-bidi
+requirements = python3,kivy==2.3.1,requests,certifi,urllib3,charset-normalizer,idna,openssl,arabic-reshaper,python-bidi
 
 orientation = portrait
 
