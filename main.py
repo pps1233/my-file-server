@@ -21,7 +21,8 @@ try:
 except Exception:
     HAS_RTL = False
 
-FIREBASE_URL = "https://hamhameh-404f4-default-rtdb.europe-west1.firebasedatabase.app"
+SUPABASE_URL = "https://psqxdcmlosvnhnklwucl.supabase.co"
+SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBzcXhkY21pb3N2bmhua2x3dWNsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NjAxMDEsImV4cCI6MjExMzMzNjEwMX0.JqiQbpgNYGET5Ah3L3FcDbIbdn_3tZpqVGBmjm7ulVY"
 
 try:
     LabelBase.register(name='Vazir', fn_regular='Vazir.ttf')
@@ -149,12 +150,17 @@ class ChatApp(App):
         msg = self.msg_input.text.strip()
         if not msg:
             return
-        data = json.dumps({"user": self.username, "text": msg, "ts": time.time()})
-        url = f"{FIREBASE_URL}/messages.json"
+        url = f"{SUPABASE_URL}/rest/v1/messages"
+        body = json.dumps({"user": self.username, "text": msg, "ts": time.time()}).encode('utf-8')
+        headers = {
+            "apikey": SUPABASE_KEY,
+            "Authorization": f"Bearer {SUPABASE_KEY}",
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+        }
         try:
-            req = urllib.request.Request(url, data=data.encode('utf-8'),
-                                         headers={"Content-Type": "application/json"}, method="POST")
-            urllib.request.urlopen(req, timeout=5)
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            urllib.request.urlopen(req, timeout=10)
             self.add_message(f"من ({self.username}): {msg}", is_me=True)
             self.msg_input.text = ""
         except Exception as e:
@@ -163,24 +169,28 @@ class ChatApp(App):
     def _poll_loop(self):
         while self.running:
             try:
-                url = f"{FIREBASE_URL}/messages.json"
-                with urllib.request.urlopen(url, timeout=5) as resp:
+                url = f"{SUPABASE_URL}/rest/v1/messages?select=*&order=ts.asc"
+                headers = {
+                    "apikey": SUPABASE_KEY,
+                    "Authorization": f"Bearer {SUPABASE_KEY}"
+                }
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=10) as resp:
                     data = json.loads(resp.read().decode('utf-8'))
                 if data:
-                    items = sorted(data.items(), key=lambda kv: kv[1].get("ts", 0))
-                    for key, val in items:
-                        ts = val.get("ts", 0)
+                    for item in data:
+                        ts = item.get("ts", 0)
                         if ts > self.last_ts:
                             self.last_ts = ts
-                            user = val.get("user", "?")
-                            text = val.get("text", "")
+                            user = item.get("user", "?")
+                            text = item.get("text", "")
                             if user != self.username:
                                 Clock.schedule_once(
                                     lambda dt, u=user, t=text: self.add_message(f"{u}: {t}", is_me=False), 0
                                 )
             except Exception:
                 pass
-            time.sleep(2)
+            time.sleep(3)
 
 if __name__ == '__main__':
     ChatApp().run()
