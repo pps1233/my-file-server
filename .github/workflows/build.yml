@@ -27,7 +27,9 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git libffi-dev libssl-dev zlib1g-dev libncurses-dev cmake libsqlite3-dev autoconf automake libtool pkg-config unzip zip
+          sudo apt-get install -y build-essential git libffi-dev libssl-dev \
+            zlib1g-dev libncurses-dev cmake libsqlite3-dev autoconf \
+            automake libtool pkg-config unzip zip
 
       - name: Install Buildozer
         run: |
@@ -49,14 +51,12 @@ jobs:
           printf '%s\n' '24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$SDK_DIR/licenses/android-sdk-license"
           printf '%s\n' '24333f8a63b6825ea9c5514f83c2829b004d1fee' 'd56f5187479451eabf01fb78af6dfcb131a6481e' > "$SDK_DIR/licenses/android-sdk-preview-license"
 
-          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-33" "build-tools;35.0.0"
+          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" \
+            "platform-tools" \
+            "platforms;android-33" \
+            "build-tools;33.0.2"
 
           echo "Android SDK preparation completed."
-
-      - name: Disable automatic SDK updates
-        run: |
-          sed -i '/^android.skip_update[[:space:]]*=/d' buildozer.spec
-          printf '\nandroid.skip_update = True\n' >> buildozer.spec
 
       - name: Build APK with Buildozer
         run: buildozer -v android debug
