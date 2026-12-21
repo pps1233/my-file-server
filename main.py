@@ -20,10 +20,6 @@ from kivy.graphics import Color, RoundedRectangle
 from kivy.utils import get_color_from_hex
 
 
-# =====================================
-# SUPABASE
-# =====================================
-
 SUPABASE_URL = "https://psqxdcmiosvnhnklwucl.supabase.co"
 
 SUPABASE_KEY = "sb_publishable_XnCyxjR9kbMs_RmNBbfQ4Q_SaLl6P2C"
@@ -41,10 +37,6 @@ BASE_HEADERS = {
 }
 
 
-# =====================================
-# COLORS
-# =====================================
-
 BG = "#080F1D"
 CARD = "#111D32"
 INPUT = "#1A2941"
@@ -61,10 +53,6 @@ MY_COLOR = "#123E45"
 OTHER_COLOR = "#172B49"
 
 
-# =====================================
-# FONT
-# =====================================
-
 try:
     LabelBase.register(
         name="Vazir",
@@ -75,10 +63,6 @@ try:
 except Exception:
     FONT = DEFAULT_FONT
 
-
-# =====================================
-# RTL
-# =====================================
 
 try:
     import arabic_reshaper
@@ -105,10 +89,6 @@ def fa(text):
         return text
 
 
-# =====================================
-# ROUNDED BOX
-# =====================================
-
 class RoundedBox(BoxLayout):
 
     def __init__(self, color=CARD, radius=18, **kwargs):
@@ -133,10 +113,6 @@ class RoundedBox(BoxLayout):
         self.rect.pos = self.pos
         self.rect.size = self.size
 
-
-# =====================================
-# MESSAGE BUBBLE
-# =====================================
 
 class MessageBubble(BoxLayout):
 
@@ -258,14 +234,7 @@ class MessageBubble(BoxLayout):
         self.app.delete_message(
             self.item_id,
             self
-        )
-
-
-# =====================================
-# MAIN APP
-# =====================================
-
-class ChatApp(App):
+        )class ChatApp(App):
 
     def build(self):
 
@@ -295,10 +264,6 @@ class ChatApp(App):
         self.create_menu()
 
         return self.root
-
-    # =================================
-    # AUTHENTICATION
-    # =================================
 
     def authenticate(self):
 
@@ -375,10 +340,6 @@ class ChatApp(App):
 
         return headers
 
-    # =================================
-    # MENU
-    # =================================
-
     def create_menu(self):
 
         self.menu = BoxLayout(
@@ -454,10 +415,6 @@ class ChatApp(App):
 
         self.root.clear_widgets()
         self.root.add_widget(self.menu)
-
-    # =================================
-    # CHAT
-    # =================================
 
     def create_chat(self):
 
@@ -581,10 +538,6 @@ class ChatApp(App):
         self.root.clear_widgets()
         self.root.add_widget(self.menu)
 
-    # =================================
-    # ENTER
-    # =================================
-
     def enter_chat(self, instance):
 
         name = self.name_input.text.strip()
@@ -647,13 +600,7 @@ class ChatApp(App):
         threading.Thread(
             target=self._poll_loop,
             daemon=True
-        ).start()
-
-    # =================================
-    # DISPLAY
-    # =================================
-
-    def add_message(
+        ).start()    def add_message(
         self,
         item_id,
         username,
@@ -700,10 +647,6 @@ class ChatApp(App):
 
         self.messages.add_widget(label)
 
-    # =================================
-    # STATUS
-    # =================================
-
     def set_status(self, message, color=GRAY):
 
         def update(dt):
@@ -717,10 +660,6 @@ class ChatApp(App):
                 )
 
         Clock.schedule_once(update, 0)
-
-    # =================================
-    # SEND
-    # =================================
 
     def send_message(self, instance):
 
@@ -808,10 +747,6 @@ class ChatApp(App):
                 RED
             )
 
-    # =================================
-    # RECEIVE
-    # =================================
-
     def _poll_loop(self):
 
         while self.running:
@@ -886,4 +821,72 @@ class ChatApp(App):
                         i=item_id,
                         u=username,
                         m=message,
-           
+                        mine=is_me:
+                        self.add_message(
+                            i,
+                            u,
+                            m,
+                            mine
+                        ),
+                        0
+                    )
+
+                self.set_status(
+                    "متصل به سرور",
+                    GREEN
+                )
+
+            except Exception as e:
+
+                error = str(e)
+
+                self.set_status(
+                    "خطای دریافت: " + error[:80],
+                    RED
+                )
+
+            time.sleep(2)
+
+    def delete_message(self, item_id, widget):
+
+        threading.Thread(
+            target=self._delete_request,
+            args=(item_id, widget),
+            daemon=True
+        ).start()
+
+    def _delete_request(self, item_id, widget):
+
+        try:
+
+            response = requests.delete(
+                API_URL,
+                headers=self.auth_headers(),
+                params={"id": "eq." + str(item_id)},
+                timeout=(10, 20),
+                verify=SSL_VERIFY
+            )
+
+            response.raise_for_status()
+
+            self.seen_ids.discard(item_id)
+
+            Clock.schedule_once(
+                lambda dt: self.messages.remove_widget(widget),
+                0
+            )
+
+        except Exception as e:
+
+            error = str(e)
+
+            Clock.schedule_once(
+                lambda dt: self.add_system_message(
+                    "خطای حذف: " + error[:150]
+                ),
+                0
+            )
+
+
+if __name__ == "__main__":
+    ChatApp().run()
