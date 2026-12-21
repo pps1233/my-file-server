@@ -234,7 +234,7 @@ class MessageBubble(BoxLayout):
         self.app.delete_message(
             self.item_id,
             self
-        )class ChatApp(App):
+        class ChatApp(App):
 
     def build(self):
 
