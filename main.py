@@ -574,6 +574,13 @@ class ChatApp(App):
         self.root.clear_widgets()
         self.root.add_widget(self.chat)
 
+    def back_to_menu(self, instance):
+
+        self.running = False
+
+        self.root.clear_widgets()
+        self.root.add_widget(self.menu)
+
     # =================================
     # ENTER
     # =================================
@@ -879,8 +886,4 @@ class ChatApp(App):
                         i=item_id,
                         u=username,
                         m=message,
-                        mine=is_me:
-                        self.add_message(
-                            i,
-                            u,
-               
+           
